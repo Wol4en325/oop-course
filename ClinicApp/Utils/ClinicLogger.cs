@@ -1,5 +1,5 @@
-﻿using System.Text;
-
+using System.Text;
+using ClinicApp.Events;
 namespace ClinicApp.Utils;
 
 public class ClinicLogger
@@ -60,5 +60,59 @@ public class ClinicLogger
     public bool Exists()
     {
         return File.Exists(_logPath);
+    }
+
+    public void OnAppointmentBooked(object? sender, AppointmentEventArgs e)
+    {
+        LogInfo("Appointment booked. ID: " + e.AppointmentId +
+            ", patient: " + e.PatientId + ", doctor: " + e.DoctorId);
+    }
+
+    public void OnAppointmentCancelled(object? sender, AppointmentEventArgs e)
+    {
+        LogInfo("Appointment cancelled. ID: " + e.AppointmentId +
+            ", patient: " + e.PatientId);
+    }
+
+    public void OnAppointmentCompleted(object? sender, AppointmentEventArgs e)
+    {
+        LogInfo("Appointment completed. ID: " + e.AppointmentId +
+            ", patient: " + e.PatientId);
+    }
+
+    public void OnUrgentAppointmentBooked(object? sender, AppointmentEventArgs e)
+    {
+        string message = "Urgent appointment booked. ID: " + e.AppointmentId +
+            ", patient: " + e.PatientId + ", doctor: " + e.DoctorId;
+
+        LogWarning(message);
+
+        string directory = Path.Combine("alerts");
+        Directory.CreateDirectory(directory);
+
+        string fileName = "urgent_" + DateTime.Now.ToString("yyyy-MM-dd") + ".txt";
+        string path = Path.Combine(directory, fileName);
+
+        string line = "[" + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "] " +
+            message + Environment.NewLine;
+
+        File.AppendAllText(path, line, Encoding.UTF8);
+    }
+
+    public void OnPatientAdded(object? sender, PatientEventArgs e)
+    {
+        LogInfo("Patient added. ID: " + e.PatientId + ", name: " + e.FullName);
+    }
+
+    public void OnPaymentReceived(object? sender, PaymentEventArgs e)
+    {
+        LogInfo("Payment received. Appointment ID: " + e.AppointmentId +
+            ", amount: " + e.Amount.ToString("F2"));
+    }
+
+    public void OnPlanCompleted(object? sender, TreatmentPlanEventArgs e)
+    {
+        LogInfo("Treatment plan completed. ID: " + e.PlanId +
+            ", patient: " + e.PatientId + ", diagnosis: " + e.Diagnosis);
     }
 }

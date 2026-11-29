@@ -3,11 +3,13 @@ using System.Collections.Generic;
 using ClinicApp.Utils;
 using ClinicApp.Models;
 using ClinicApp.Enums;
+using ClinicApp.Events;
 
 namespace ClinicApp.Managers;
 
 public class PatientManager
 {
+    public event EventHandler<PatientEventArgs>? PatientAdded;
     private List<Patient> _patients;
 
     public int Count
@@ -39,6 +41,9 @@ public class PatientManager
     public void Add(Patient patient)
     {
         _patients.Add(patient);
+
+        PatientEventArgs args = new PatientEventArgs(patient.Id, patient.FullName);
+        PatientAdded?.Invoke(this, args);
     }
 
     public Patient? FindById(int id)

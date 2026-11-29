@@ -129,7 +129,6 @@ void PatientsMenu(Clinic clinic)
 
                 Patient patient = new Patient(firstName, lastName, dateOfBirth, bloodType, phone);
                 clinic.Patients.Add(patient);
-                clinic.Logger.LogInfo("Patient added. ID: " + patient.Id);
 
                 Console.WriteLine("Patient added. ID: " + patient.Id);
                 break;
@@ -336,7 +335,6 @@ void AppointmentsMenu(Clinic clinic)
                 }
 
                 Console.WriteLine("Appointment added. ID: " + appointment.Id);
-                clinic.Logger.LogInfo("Appointment created. ID: " + appointment.Id);
                 Console.WriteLine(appointment);
 
                 if (appointment is UrgentAppointment urgentAppointment)
@@ -409,9 +407,8 @@ void AppointmentsMenu(Clinic clinic)
                 Console.Write("Cancellation reason (press Enter for none): ");
                 string reason = Console.ReadLine() ?? "";
 
-                int cancelled = AppointmentManager.CancelAll(appointments, reason);
+                int cancelled = clinic.Appointments.CancelAll(appointments, reason);
                 if (cancelled > 0)
-                    clinic.Logger.LogInfo("Cancelled appointments: " + cancelled);
                 Console.WriteLine("Cancelled appointments: " + cancelled);
                 break;
             }
@@ -626,7 +623,6 @@ void BillingMenu(Clinic clinic)
                 if (clinic.Billing.PayAppointment(appointmentId))
                 {
                     Console.WriteLine("Appointment paid.");
-                    clinic.Logger.LogInfo("Appointment paid. ID: " + appointmentId);
                 }
                 else
                 {
@@ -967,7 +963,7 @@ void ChangeTreatmentPlanStatus(Clinic clinic, int action)
     }
     else if (action == 2)
     {
-        changed = plan.Complete();
+        changed = clinic.TreatmentPlans.Complete(id);
     }
     else if (action == 3)
     {
@@ -977,7 +973,8 @@ void ChangeTreatmentPlanStatus(Clinic clinic, int action)
     if (changed)
     {
         Console.WriteLine("Treatment plan status updated.");
-        clinic.Logger.LogInfo("Treatment plan status changed. ID: " + plan.Id);
+        if (action != 2)
+            clinic.Logger.LogInfo("Treatment plan status changed. ID: " + plan.Id);
         Console.WriteLine(plan);
     }
     else

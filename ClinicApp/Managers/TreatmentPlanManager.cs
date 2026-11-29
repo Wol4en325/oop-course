@@ -1,12 +1,13 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using ClinicApp.Enums;
 using ClinicApp.Models;
 using ClinicApp.Utils;
-
+using ClinicApp.Events;
 namespace ClinicApp.Managers;
 
 public class TreatmentPlanManager
 {
+    public event EventHandler<TreatmentPlanEventArgs>? PlanCompleted;
     private readonly List<TreatmentPlan> _plans = new List<TreatmentPlan>();
 
     public bool Add(TreatmentPlan plan)
@@ -23,6 +24,25 @@ public class TreatmentPlanManager
         return true;
     }
 
+
+    public bool Complete(int planId)
+    {
+        TreatmentPlan? plan = GetById(planId);
+
+        if (plan == null || !plan.Complete())
+        {
+            return false;
+        }
+
+        TreatmentPlanEventArgs args = new TreatmentPlanEventArgs(
+            plan.Id,
+            plan.PatientId,
+            plan.Diagnosis
+        );
+
+        PlanCompleted?.Invoke(this, args);
+        return true;
+    }
     public TreatmentPlan? GetById(int id)
     {
         for (int i = 0; i < _plans.Count; i++)

@@ -1,10 +1,11 @@
 using ClinicApp.Interfaces;
 using ClinicApp.Models;
-
+using ClinicApp.Events;
 namespace ClinicApp.Managers;
 
 public class BillingManager
 {
+    public event EventHandler<PaymentEventArgs>? PaymentReceived;
     private readonly AppointmentManager _appointmentManager;
 
     public BillingManager(AppointmentManager appointmentManager)
@@ -91,7 +92,12 @@ public class BillingManager
                     return false;
                 }
 
+                decimal amount = appointments[i].GetCost();
                 appointments[i].MarkPaid();
+
+                PaymentEventArgs args = new PaymentEventArgs(appointmentId, amount);
+                PaymentReceived?.Invoke(this, args);
+
                 return true;
             }
         }

@@ -8,6 +8,9 @@ namespace ClinicApp.Managers;
 public class AppointmentManager
 {
     public event EventHandler<AppointmentEventArgs>? AppointmentBooked;
+    public event EventHandler<AppointmentEventArgs>? AppointmentCancelled;
+    public event EventHandler<AppointmentEventArgs>? AppointmentCompleted;
+    public event EventHandler<AppointmentEventArgs>? UrgentAppointmentBooked;
     private const int MaxAppointments = 100;
     private Appointment[] _appointments = new Appointment[MaxAppointments];
     private int _count = 0;
@@ -79,9 +82,86 @@ public class AppointmentManager
             );
 
             AppointmentBooked?.Invoke(this, args);
+
+            if (appointment is UrgentAppointment)
+            {
+                UrgentAppointmentBooked?.Invoke(this, args);
+            }
         }
     }
-public Appointment[] GetByDate(DateTime date)
+    public bool Cancel(int appointmentId, string reason = "")
+    {
+        for (int i = 0; i < _count; i++)
+        {
+            if (_appointments[i].Id == appointmentId)
+            {
+                Appointment appointment = _appointments[i];
+
+                if (!appointment.Cancel(reason))
+                {
+                    return false;
+                }
+
+                AppointmentEventArgs args = new AppointmentEventArgs(
+                    appointment.Id,
+                    appointment.PatientId,
+                    appointment.DoctorId,
+                    appointment.ScheduledAt,
+                    appointment.Notes
+                );
+
+                AppointmentCancelled?.Invoke(this, args);
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public bool Complete(int appointmentId)
+    {
+        for (int i = 0; i < _count; i++)
+        {
+            if (_appointments[i].Id == appointmentId)
+            {
+                Appointment appointment = _appointments[i];
+
+                if (!appointment.Complete())
+                {
+                    return false;
+                }
+
+                AppointmentEventArgs args = new AppointmentEventArgs(
+                    appointment.Id,
+                    appointment.PatientId,
+                    appointment.DoctorId,
+                    appointment.ScheduledAt,
+                    appointment.Notes
+                );
+
+                AppointmentCompleted?.Invoke(this, args);
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public int CancelAll(Appointment[] items, string reason = "")
+    {
+        int cancelledCount = 0;
+
+        for (int i = 0; i < items.Length; i++)
+        {
+            if (Cancel(items[i].Id, reason))
+            {
+                cancelledCount++;
+            }
+        }
+
+        return cancelledCount;
+    }
+    public Appointment[] GetByDate(DateTime date)
     {
         int foundCount = 0;
         for (int i = 0; i < _count; i++)
