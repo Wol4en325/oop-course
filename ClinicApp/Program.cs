@@ -68,6 +68,8 @@ while (running)
                 FilesMenu(clinic);
                 break;
             case "0":
+                clinic.Tracker.PrintSummary();
+                clinic.Tracker.SaveSummary();
                 running = false;
                 break;
             default:
