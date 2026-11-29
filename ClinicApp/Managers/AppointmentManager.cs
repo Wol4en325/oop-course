@@ -1,11 +1,13 @@
-﻿using ClinicApp.Enums;
+using ClinicApp.Enums;
 using ClinicApp.Utils;
 using ClinicApp.Models;
 using ClinicApp.Interfaces;
+using ClinicApp.Events;
 namespace ClinicApp.Managers;
 
 public class AppointmentManager
 {
+    public event EventHandler<AppointmentEventArgs>? AppointmentBooked;
     private const int MaxAppointments = 100;
     private Appointment[] _appointments = new Appointment[MaxAppointments];
     private int _count = 0;
@@ -44,22 +46,40 @@ public class AppointmentManager
         public RegularAppointment Book(int patientId, int doctorId, DateTime scheduledAt, int durationMinutes = 30)
     {
         RegularAppointment appointment = new RegularAppointment(patientId, doctorId, scheduledAt, durationMinutes);
-        Add(appointment);
+        AddAndNotify(appointment);
         return appointment;
     }
 
     public UrgentAppointment BookUrgent(int patientId, int doctorId, DateTime scheduledAt, string urgencyNote = "", int durationMinutes = 30)
     {
         UrgentAppointment appointment = new UrgentAppointment(patientId, doctorId, scheduledAt, urgencyNote, durationMinutes);
-        Add(appointment);
+        AddAndNotify(appointment);
         return appointment;
     }
 
     public SpecialistAppointment BookSpecialist(int patientId, int doctorId, DateTime scheduledAt, string topic = "", int durationMinutes = 45)
     {
         SpecialistAppointment appointment = new SpecialistAppointment(patientId, doctorId, scheduledAt, topic, durationMinutes);
-        Add(appointment);
+        AddAndNotify(appointment);
         return appointment;
+    }
+    private void AddAndNotify(Appointment appointment)
+    {
+        int previousCount = _count;
+        Add(appointment);
+
+        if (_count > previousCount)
+        {
+            AppointmentEventArgs args = new AppointmentEventArgs(
+                appointment.Id,
+                appointment.PatientId,
+                appointment.DoctorId,
+                appointment.ScheduledAt,
+                appointment.Notes
+            );
+
+            AppointmentBooked?.Invoke(this, args);
+        }
     }
 public Appointment[] GetByDate(DateTime date)
     {

@@ -1,6 +1,7 @@
 using System.Globalization;
 using ClinicApp;
 using ClinicApp.Enums;
+using ClinicApp.Events;
 using ClinicApp.Models;
 using ClinicApp.Interfaces;
 using ClinicApp.Managers;
@@ -8,6 +9,7 @@ using ClinicApp.Comparators;
 using ClinicApp.Utils;
 
 Clinic clinic = new Clinic("City Health Clinic", "Main St. 12");
+clinic.Appointments.AppointmentBooked += OnAppointmentBookedConsole;
 
 bool running = true;
 
@@ -1071,4 +1073,8 @@ void FilesMenu(Clinic clinic)
                 break;
         }
     }
+}
+static void OnAppointmentBookedConsole(object? sender, AppointmentEventArgs e)
+{
+    Console.WriteLine($"[EVENT] Appointment #{e.AppointmentId} created: patient #{e.PatientId} -> doctor #{e.DoctorId}, {e.ScheduledAt:dd.MM.yyyy HH:mm}");
 }
