@@ -119,6 +119,32 @@ public class MedicalRecordManager
         return typeCount;
     }
 
+
+    public MedicalRecord[] GetByPatient(int patientId)
+    {
+        int count = 0;
+
+        for (int i = 0; i < _count; i++)
+        {
+            if (_records[i].PatientId == patientId)
+            {
+                count++;
+            }
+        }
+
+        MedicalRecord[] result = new MedicalRecord[count];
+        int index = 0;
+
+        for (int i = 0; i < _count; i++)
+        {
+            if (_records[i].PatientId == patientId)
+            {
+                result[index++] = _records[i];
+            }
+        }
+
+        return result;
+    }
     private void Grow()
     {
         MedicalRecord[] newRecords = new MedicalRecord[_records.Length * 2];

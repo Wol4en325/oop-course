@@ -1,4 +1,4 @@
-using ClinicApp.Managers;
+﻿using ClinicApp.Managers;
 using ClinicApp.Models;
 using ClinicApp.Utils;
 
@@ -19,6 +19,7 @@ public class Clinic
     public TreatmentPlanManager TreatmentPlans { get; } = new TreatmentPlanManager();
     public ClinicLogger Logger { get; }
     public ClinicExporter Exporter { get; }
+    public PatientPassportWriter Passport { get; }
 
     public Clinic(string name, string address)
     {
@@ -28,6 +29,7 @@ public class Clinic
         Exporter = new ClinicExporter(this);
         Billing = new BillingManager(Appointments);
         Analytics = new AnalyticsManager(Appointments, Doctors, Patients);
+        Passport = new PatientPassportWriter(this);
         SubscribeEvents();
     }
 
@@ -40,6 +42,10 @@ public class Clinic
         Patients.PatientAdded += Logger.OnPatientAdded;
         Billing.PaymentReceived += Logger.OnPaymentReceived;
         TreatmentPlans.PlanCompleted += Logger.OnPlanCompleted;
+
+        Patients.PatientAdded += Passport.OnPatientAdded;
+        Appointments.AppointmentCompleted += Passport.OnAppointmentCompleted;
+        TreatmentPlans.PlanCompleted += Passport.OnPlanCompleted;
     }
 
     public Clinic() : this("Default Clinic", "Unknown")
