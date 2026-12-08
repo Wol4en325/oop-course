@@ -1,6 +1,7 @@
 using System.Globalization;
 using ClinicApp;
 using ClinicApp.Enums;
+using ClinicApp.Events;
 using ClinicApp.Models;
 using ClinicApp.Interfaces;
 using ClinicApp.Managers;
@@ -8,6 +9,7 @@ using ClinicApp.Comparators;
 using ClinicApp.Utils;
 
 Clinic clinic = new Clinic("City Health Clinic", "Main St. 12");
+clinic.Appointments.AppointmentBooked += OnAppointmentBookedConsole;
 
 bool running = true;
 
@@ -25,6 +27,7 @@ while (running)
     Console.WriteLine("7. Report         - overall statistics");
     Console.WriteLine("8. Analytics      - sorted statistics");
     Console.WriteLine("9. Treatment plans - patient treatment plans");
+    Console.WriteLine("10. Files         - logs and reports");
     Console.WriteLine("0. Exit");
     Console.Write("Choose option: ");
 
@@ -61,11 +64,17 @@ while (running)
             case "6":
                 WaitingRoomMenu(clinic);
                 break;
+            case "10":
+                FilesMenu(clinic);
+                break;
             case "0":
+                clinic.Tracker.PrintSummary();
+                clinic.Tracker.SaveSummary();
                 running = false;
                 break;
             default:
                 Console.WriteLine("Unknown menu option.");
+                clinic.Logger.LogWarning("Unknown main menu option: " + choice);
                 break;
         }
     }
@@ -77,9 +86,10 @@ while (running)
     {
         Console.WriteLine("Error: " + e.Message);
     }
-    catch (FormatException)
+    catch (FormatException e)
     {
         Console.WriteLine("Error: Invalid input format.");
+        clinic.Logger.LogWarning("Invalid input format: " + e.Message);
     }
     catch (Exception e)
     {
@@ -183,6 +193,7 @@ void DoctorsMenu(Clinic clinic)
                 Doctor doctor = new Doctor(firstName, lastName, speciality, licenseNumber, phone);
                 doctor.Schedule = schedule;
                 clinic.Doctors.Add(doctor);
+                clinic.Logger.LogInfo("Doctor added. ID: " + doctor.Id);
 
                 Console.WriteLine("Doctor added. ID: " + doctor.Id);
                 break;
@@ -398,7 +409,8 @@ void AppointmentsMenu(Clinic clinic)
                 Console.Write("Cancellation reason (press Enter for none): ");
                 string reason = Console.ReadLine() ?? "";
 
-                int cancelled = AppointmentManager.CancelAll(appointments, reason);
+                int cancelled = clinic.Appointments.CancelAll(appointments, reason);
+                if (cancelled > 0)
                 Console.WriteLine("Cancelled appointments: " + cancelled);
                 break;
             }
@@ -611,9 +623,13 @@ void BillingMenu(Clinic clinic)
                 }
 
                 if (clinic.Billing.PayAppointment(appointmentId))
+                {
                     Console.WriteLine("Appointment paid.");
+                }
                 else
+                {
                     Console.WriteLine("Payment failed: appointment not found, already paid or cancelled.");
+                }
 
                 break;
             }
@@ -937,7 +953,7 @@ void ChangeTreatmentPlanStatus(Clinic clinic, int action)
 
     if (plan == null)
     {
-        Console.WriteLine("План не знайдено");
+        Console.WriteLine("РџР»Р°РЅ РЅРµ Р·РЅР°Р№РґРµРЅРѕ");
         return;
     }
 
@@ -949,7 +965,7 @@ void ChangeTreatmentPlanStatus(Clinic clinic, int action)
     }
     else if (action == 2)
     {
-        changed = plan.Complete();
+        changed = clinic.TreatmentPlans.Complete(id);
     }
     else if (action == 3)
     {
@@ -959,10 +975,105 @@ void ChangeTreatmentPlanStatus(Clinic clinic, int action)
     if (changed)
     {
         Console.WriteLine("Treatment plan status updated.");
+        if (action != 2)
+            clinic.Logger.LogInfo("Treatment plan status changed. ID: " + plan.Id);
         Console.WriteLine(plan);
     }
     else
     {
         Console.WriteLine("This status transition is not allowed.");
     }
+}
+
+void FilesMenu(Clinic clinic)
+{
+    bool menuRunning = true;
+
+    while (menuRunning)
+    {
+        Console.WriteLine("\n--- Files ---");
+        Console.WriteLine("1. Show last log lines");
+        Console.WriteLine("2. Clear log");
+        Console.WriteLine("3. Export all reports");
+        Console.WriteLine("4. Import patients from CSV");
+        Console.WriteLine("0. Back");
+        Console.Write("Choose option: ");
+
+        switch (Console.ReadLine())
+        {
+            case "1":
+            {
+                Console.Write("Number of lines: ");
+
+                if (!int.TryParse(Console.ReadLine(), out int count) || count <= 0)
+                {
+                    Console.WriteLine("Enter a positive number.");
+                    clinic.Logger.LogWarning("Invalid number entered for log display.");
+                    break;
+                }
+
+                string[] lines = clinic.Logger.GetLastLines(count);
+
+                if (lines.Length == 0)
+                {
+                    Console.WriteLine("Log is empty or does not exist.");
+                }
+                else
+                {
+                    foreach (string line in lines)
+                        Console.WriteLine(line);
+                }
+
+                break;
+            }
+            case "2":
+                clinic.Logger.Clear();
+                Console.WriteLine("Log cleared.");
+                break;
+            case "3":
+            {
+                string[] paths = clinic.Exporter.ExportAll();
+
+                Console.WriteLine("Reports exported:");
+
+                for (int i = 0; i < paths.Length; i++)
+                    Console.WriteLine(paths[i]);
+
+                break;
+            }
+            case "4":
+            {
+                Console.Write("CSV file path: ");
+                string? filePath = Console.ReadLine();
+
+                if (string.IsNullOrWhiteSpace(filePath))
+                {
+                    Console.WriteLine("File path cannot be empty.");
+                    break;
+                }
+
+                CsvImporter importer = new CsvImporter();
+                ImportResult result = importer.ImportPatients(clinic, filePath);
+
+                result.Print();
+
+                clinic.Logger.LogInfo(
+                    "CSV import completed. Imported: " + result.Imported +
+                    ", skipped: " + result.Skipped
+                );
+
+                break;
+            }
+            case "0":
+                menuRunning = false;
+                break;
+            default:
+                Console.WriteLine("Unknown menu option.");
+                break;
+        }
+    }
+}
+static void OnAppointmentBookedConsole(object? sender, AppointmentEventArgs e)
+{
+    Console.WriteLine($"[EVENT] Appointment #{e.AppointmentId} created: patient #{e.PatientId} -> doctor #{e.DoctorId}, {e.ScheduledAt:dd.MM.yyyy HH:mm}");
 }

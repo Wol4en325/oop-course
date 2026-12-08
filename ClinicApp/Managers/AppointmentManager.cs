@@ -1,11 +1,16 @@
-﻿using ClinicApp.Enums;
+using ClinicApp.Enums;
 using ClinicApp.Utils;
 using ClinicApp.Models;
 using ClinicApp.Interfaces;
+using ClinicApp.Events;
 namespace ClinicApp.Managers;
 
 public class AppointmentManager
 {
+    public event EventHandler<AppointmentEventArgs>? AppointmentBooked;
+    public event EventHandler<AppointmentEventArgs>? AppointmentCancelled;
+    public event EventHandler<AppointmentEventArgs>? AppointmentCompleted;
+    public event EventHandler<AppointmentEventArgs>? UrgentAppointmentBooked;
     private const int MaxAppointments = 100;
     private Appointment[] _appointments = new Appointment[MaxAppointments];
     private int _count = 0;
@@ -44,24 +49,119 @@ public class AppointmentManager
         public RegularAppointment Book(int patientId, int doctorId, DateTime scheduledAt, int durationMinutes = 30)
     {
         RegularAppointment appointment = new RegularAppointment(patientId, doctorId, scheduledAt, durationMinutes);
-        Add(appointment);
+        AddAndNotify(appointment);
         return appointment;
     }
 
     public UrgentAppointment BookUrgent(int patientId, int doctorId, DateTime scheduledAt, string urgencyNote = "", int durationMinutes = 30)
     {
         UrgentAppointment appointment = new UrgentAppointment(patientId, doctorId, scheduledAt, urgencyNote, durationMinutes);
-        Add(appointment);
+        AddAndNotify(appointment);
         return appointment;
     }
 
     public SpecialistAppointment BookSpecialist(int patientId, int doctorId, DateTime scheduledAt, string topic = "", int durationMinutes = 45)
     {
         SpecialistAppointment appointment = new SpecialistAppointment(patientId, doctorId, scheduledAt, topic, durationMinutes);
-        Add(appointment);
+        AddAndNotify(appointment);
         return appointment;
     }
-public Appointment[] GetByDate(DateTime date)
+    private void AddAndNotify(Appointment appointment)
+    {
+        int previousCount = _count;
+        Add(appointment);
+
+        if (_count > previousCount)
+        {
+            AppointmentEventArgs args = new AppointmentEventArgs(
+                appointment.Id,
+                appointment.PatientId,
+                appointment.DoctorId,
+                appointment.ScheduledAt,
+                appointment.Notes
+            );
+
+            AppointmentBooked?.Invoke(this, args);
+
+            if (appointment is UrgentAppointment)
+            {
+                UrgentAppointmentBooked?.Invoke(this, args);
+            }
+        }
+    }
+    public bool Cancel(int appointmentId, string reason = "")
+    {
+        for (int i = 0; i < _count; i++)
+        {
+            if (_appointments[i].Id == appointmentId)
+            {
+                Appointment appointment = _appointments[i];
+
+                if (!appointment.Cancel(reason))
+                {
+                    return false;
+                }
+
+                AppointmentEventArgs args = new AppointmentEventArgs(
+                    appointment.Id,
+                    appointment.PatientId,
+                    appointment.DoctorId,
+                    appointment.ScheduledAt,
+                    appointment.Notes
+                );
+
+                AppointmentCancelled?.Invoke(this, args);
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public bool Complete(int appointmentId)
+    {
+        for (int i = 0; i < _count; i++)
+        {
+            if (_appointments[i].Id == appointmentId)
+            {
+                Appointment appointment = _appointments[i];
+
+                if (!appointment.Complete())
+                {
+                    return false;
+                }
+
+                AppointmentEventArgs args = new AppointmentEventArgs(
+                    appointment.Id,
+                    appointment.PatientId,
+                    appointment.DoctorId,
+                    appointment.ScheduledAt,
+                    appointment.Notes
+                );
+
+                AppointmentCompleted?.Invoke(this, args);
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public int CancelAll(Appointment[] items, string reason = "")
+    {
+        int cancelledCount = 0;
+
+        for (int i = 0; i < items.Length; i++)
+        {
+            if (Cancel(items[i].Id, reason))
+            {
+                cancelledCount++;
+            }
+        }
+
+        return cancelledCount;
+    }
+    public Appointment[] GetByDate(DateTime date)
     {
         int foundCount = 0;
         for (int i = 0; i < _count; i++)
