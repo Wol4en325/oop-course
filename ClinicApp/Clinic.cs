@@ -22,6 +22,7 @@ public class Clinic
     public ClinicExporter Exporter { get; }
     public PatientPassportWriter Passport { get; }
     public SessionEventTracker Tracker { get; }
+    public AppointmentPipeline Pipeline { get; } = new AppointmentPipeline();
 
     public Clinic(string name, string address)
     {

@@ -1,4 +1,6 @@
-﻿using System.Globalization;
+using System.Collections.Generic;
+using System.Linq;
+using System.Globalization;
 using ClinicApp;
 using ClinicApp.Enums;
 using ClinicApp.Events;
@@ -7,6 +9,7 @@ using ClinicApp.Interfaces;
 using ClinicApp.Managers;
 using ClinicApp.Comparators;
 using ClinicApp.Utils;
+using ClinicApp.Extensions;
 
 Clinic clinic = new Clinic("City Health Clinic", "Main St. 12");
 clinic.Appointments.AppointmentBooked += OnAppointmentBookedConsole;
@@ -29,6 +32,7 @@ while (running)
     Console.WriteLine("9. Treatment plans - patient treatment plans");
     Console.WriteLine("10. Files         - logs and reports");
     Console.WriteLine("11. Reports       - detailed LINQ reports");
+    Console.WriteLine("12. Filters - Func, Action, Pipeline");
     Console.WriteLine("0. Exit");
     Console.Write("Choose option: ");
 
@@ -70,6 +74,9 @@ while (running)
                 break;
                         case "11":
                 ReportsMenu(clinic);
+                break;
+            case "12":
+                FunctionalMenu(clinic);
                 break;
             case "0":
                 clinic.Tracker.PrintSummary();
@@ -957,7 +964,7 @@ void ChangeTreatmentPlanStatus(Clinic clinic, int action)
 
     if (plan == null)
     {
-        Console.WriteLine("Р СџР В»Р В°Р Р… Р Р…Р Вµ Р В·Р Р…Р В°Р в„–Р Т‘Р ВµР Р…Р С•");
+        Console.WriteLine("Р В РЎСџР В Р’В»Р В Р’В°Р В Р вЂ¦ Р В Р вЂ¦Р В Р’Вµ Р В Р’В·Р В Р вЂ¦Р В Р’В°Р В РІвЂћвЂ“Р В РўвЂР В Р’ВµР В Р вЂ¦Р В РЎвЂў");
         return;
     }
 
@@ -1195,6 +1202,158 @@ void ReportsMenu(Clinic clinic)
                 break;
             default:
                 Console.WriteLine("Unknown menu option.");
+                break;
+        }
+    }
+}
+
+static void FunctionalMenu(Clinic clinic)
+{
+    while (true)
+    {
+        Console.WriteLine("\n========== FUNCTIONAL MENU ==========");
+        Console.WriteLine("1. Unpaid appointments and total amount");
+        Console.WriteLine("2. Upcoming appointments above a cost");
+        Console.WriteLine("3. Adult patients");
+        Console.WriteLine("4. Doctors with appointments");
+        Console.WriteLine("5. Urgent AND upcoming appointments");
+        Console.WriteLine("6. Urgent OR overdue appointments");
+        Console.WriteLine("7. AppointmentProcessor.Combine");
+        Console.WriteLine("8. Full AppointmentPipeline");
+        Console.WriteLine("0. Back");
+        Console.Write("Choose: ");
+
+        string? choice = Console.ReadLine();
+        var appointments = clinic.Appointments.GetAll();
+
+        switch (choice)
+        {
+            case "1":
+            {
+                var unpaid = appointments.Unpaid().ToArray();
+
+                Console.WriteLine("\nUnpaid appointments:");
+                foreach (var appointment in unpaid)
+                    Console.WriteLine($"Appointment ID: {appointment.Id}, Cost: {appointment.GetCost()}");
+
+                Console.WriteLine($"Total unpaid amount: {unpaid.TotalCost()}");
+                break;
+            }
+
+            case "2":
+            {
+                Console.Write("Enter minimum cost: ");
+                if (!decimal.TryParse(Console.ReadLine(), out decimal minCost))
+                {
+                    Console.WriteLine("Invalid amount.");
+                    break;
+                }
+
+                var result = appointments
+                    .Upcoming()
+                    .CostAbove(minCost)
+                    .ToArray();
+
+                Console.WriteLine($"\nFound {result.Length} appointments:");
+                foreach (var appointment in result)
+                    Console.WriteLine($"Appointment ID: {appointment.Id}, Cost: {appointment.GetCost()}");
+
+                break;
+            }
+
+            case "3":
+            {
+                var adults = clinic.Patients.GetAll().Adults().ToArray();
+
+                Console.WriteLine($"\nAdult patients: {adults.Length}");
+                foreach (var patient in adults)
+                    Console.WriteLine($"ID: {patient.Id}, Name: {patient.FullName}, Age: {patient.Age}");
+
+                break;
+            }
+
+            case "4":
+            {
+                var doctors = new List<Doctor>();
+
+                for (int i = 0; i < clinic.Doctors.Count; i++)
+                {
+                    var doctor = clinic.Doctors[i];
+                    if (doctor != null)
+                        doctors.Add(doctor);
+                }
+
+                var result = doctors.WithAppointments(appointments).ToArray();
+
+                Console.WriteLine($"\nDoctors with appointments: {result.Length}");
+                foreach (var doctor in result)
+                    Console.WriteLine($"ID: {doctor.Id}, Name: {doctor.FullName}");
+
+                break;
+            }
+
+            case "5":
+            {
+                var filter = new AppointmentFilter()
+                    .Add(a => a is UrgentAppointment)
+                    .And(a => a.IsUpcoming);
+
+                var result = filter.Apply(appointments).ToArray();
+
+                Console.WriteLine($"\nUrgent and upcoming appointments: {result.Length}");
+                foreach (var appointment in result)
+                    Console.WriteLine($"Appointment ID: {appointment.Id}");
+
+                break;
+            }
+
+            case "6":
+            {
+                var filter = new AppointmentFilter()
+                    .Add(a => a is UrgentAppointment)
+                    .Or(a => a.ScheduledAt < DateTime.Now && !a.IsCancelled && !a.IsPaid);
+
+                var result = filter.Apply(appointments).ToArray();
+
+                Console.WriteLine($"\nUrgent or overdue appointments: {result.Length}");
+                foreach (var appointment in result)
+                    Console.WriteLine($"Appointment ID: {appointment.Id}");
+
+                break;
+            }
+
+            case "7":
+            {
+                var processor = new AppointmentProcessor();
+
+                processor.Combine(
+                    a => Console.WriteLine($"First action: appointment {a.Id}"),
+                    a => Console.WriteLine($"Second action: appointment {a.Id}")
+                );
+
+                processor.Execute(appointments);
+                Console.WriteLine("Both actions executed.");
+                break;
+            }
+
+            case "8":
+            {
+                int processed = clinic.Pipeline
+                    .Reset()
+                    .Filter(a => a.IsUpcoming)
+                    .Filter(a => !a.IsPaid && !a.IsCancelled)
+                    .Then(a => Console.WriteLine($"Processing appointment {a.Id}"))
+                    .Execute(appointments);
+
+                Console.WriteLine($"Processed appointments: {processed}");
+                break;
+            }
+
+            case "0":
+                return;
+
+            default:
+                Console.WriteLine("Invalid choice.");
                 break;
         }
     }
