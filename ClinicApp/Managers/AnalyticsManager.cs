@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using ClinicApp.Models;
 
 namespace ClinicApp.Managers;
@@ -20,41 +21,32 @@ public class AnalyticsManager
     {
         Appointment[] appointments = _appointments.GetAll();
 
-        for (int i = 0; i < _doctors.Count; i++)
-        {
-            Doctor? doctor = _doctors[i];
-
-            if (doctor == null)
+        return Enumerable.Range(0, _doctors.Count)
+            .Select(i => _doctors[i])
+            .Where(doctor => doctor != null)
+            .Select(doctor =>
             {
-                continue;
-            }
+                Doctor currentDoctor = doctor!;
 
-            int appointmentCount = 0;
-            decimal totalRevenue = 0;
-            DateTime lastAppointmentDate = DateTime.MinValue;
+                Appointment[] doctorAppointments = appointments
+                    .Where(a => a.DoctorId == currentDoctor.Id)
+                    .ToArray();
 
-            for (int j = 0; j < appointments.Length; j++)
-            {
-                if (appointments[j].DoctorId == doctor.Id)
-                {
-                    appointmentCount++;
-                    totalRevenue += appointments[j].GetCost();
+                int appointmentCount = doctorAppointments.Count();
+                decimal totalRevenue = doctorAppointments.Sum(a => a.GetCost());
 
-                    if (appointments[j].ScheduledAt > lastAppointmentDate)
-                    {
-                        lastAppointmentDate = appointments[j].ScheduledAt;
-                    }
-                }
-            }
+                DateTime lastAppointmentDate = doctorAppointments.Any()
+                    ? doctorAppointments.Max(a => a.ScheduledAt)
+                    : DateTime.MinValue;
 
-            yield return new DoctorStats(
-                doctor.Id,
-                doctor.FullName,
-                appointmentCount,
-                totalRevenue,
-                lastAppointmentDate
-            );
-        }
+                return new DoctorStats(
+                    currentDoctor.Id,
+                    currentDoctor.FullName,
+                    appointmentCount,
+                    totalRevenue,
+                    lastAppointmentDate
+                );
+            });
     }
 
     public IEnumerable<PatientStats> ComputePatientStats()
@@ -62,33 +54,26 @@ public class AnalyticsManager
         Appointment[] appointments = _appointments.GetAll();
         Patient[] patients = _patients.GetAll();
 
-        for (int i = 0; i < patients.Length; i++)
+        return patients.Select(patient =>
         {
-            int visitCount = 0;
-            decimal totalSpent = 0;
-            DateTime lastVisitDate = DateTime.MinValue;
+            Appointment[] patientAppointments = appointments
+                .Where(a => a.PatientId == patient.Id)
+                .ToArray();
 
-            for (int j = 0; j < appointments.Length; j++)
-            {
-                if (appointments[j].PatientId == patients[i].Id)
-                {
-                    visitCount++;
-                    totalSpent += appointments[j].GetCost();
+            int visitCount = patientAppointments.Count();
+            decimal totalSpent = patientAppointments.Sum(a => a.GetCost());
 
-                    if (appointments[j].ScheduledAt > lastVisitDate)
-                    {
-                        lastVisitDate = appointments[j].ScheduledAt;
-                    }
-                }
-            }
+            DateTime lastVisitDate = patientAppointments.Any()
+                ? patientAppointments.Max(a => a.ScheduledAt)
+                : DateTime.MinValue;
 
-            yield return new PatientStats(
-                patients[i].Id,
-                patients[i].FullName,
+            return new PatientStats(
+                patient.Id,
+                patient.FullName,
                 visitCount,
                 totalSpent,
                 lastVisitDate
             );
-        }
+        });
     }
 }
