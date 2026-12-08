@@ -16,6 +16,7 @@ public class Clinic
     public BillingManager Billing { get; }
     public WaitingQueue<Patient> WaitingRoom { get; } = new WaitingQueue<Patient>();
     public AnalyticsManager Analytics { get; }
+    public ReportManager Reports { get; }
     public TreatmentPlanManager TreatmentPlans { get; } = new TreatmentPlanManager();
     public ClinicLogger Logger { get; }
     public ClinicExporter Exporter { get; }
@@ -30,6 +31,7 @@ public class Clinic
         Exporter = new ClinicExporter(this);
         Billing = new BillingManager(Appointments);
         Analytics = new AnalyticsManager(Appointments, Doctors, Patients);
+        Reports = new ReportManager(Appointments, Doctors, Patients);
         Passport = new PatientPassportWriter(this);
         Tracker = new SessionEventTracker(this);
         SubscribeEvents();
