@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using ClinicApp;
 using ClinicApp.Enums;
 using ClinicApp.Events;
@@ -28,6 +28,7 @@ while (running)
     Console.WriteLine("8. Analytics      - sorted statistics");
     Console.WriteLine("9. Treatment plans - patient treatment plans");
     Console.WriteLine("10. Files         - logs and reports");
+    Console.WriteLine("11. Reports       - detailed LINQ reports");
     Console.WriteLine("0. Exit");
     Console.Write("Choose option: ");
 
@@ -66,6 +67,9 @@ while (running)
                 break;
             case "10":
                 FilesMenu(clinic);
+                break;
+                        case "11":
+                ReportsMenu(clinic);
                 break;
             case "0":
                 clinic.Tracker.PrintSummary();
@@ -953,7 +957,7 @@ void ChangeTreatmentPlanStatus(Clinic clinic, int action)
 
     if (plan == null)
     {
-        Console.WriteLine("РџР»Р°РЅ РЅРµ Р·РЅР°Р№РґРµРЅРѕ");
+        Console.WriteLine("Р СџР В»Р В°Р Р… Р Р…Р Вµ Р В·Р Р…Р В°Р в„–Р Т‘Р ВµР Р…Р С•");
         return;
     }
 
@@ -1076,4 +1080,122 @@ void FilesMenu(Clinic clinic)
 static void OnAppointmentBookedConsole(object? sender, AppointmentEventArgs e)
 {
     Console.WriteLine($"[EVENT] Appointment #{e.AppointmentId} created: patient #{e.PatientId} -> doctor #{e.DoctorId}, {e.ScheduledAt:dd.MM.yyyy HH:mm}");
+}
+
+void ReportsMenu(Clinic clinic)
+{
+    bool menuRunning = true;
+
+    while (menuRunning)
+    {
+        Console.WriteLine("\n--- Reports ---");
+        Console.WriteLine("1. Statistics by speciality");
+        Console.WriteLine("2. Busiest doctor");
+        Console.WriteLine("3. Patients with multiple visits");
+        Console.WriteLine("4. Top 3 doctors by revenue");
+        Console.WriteLine("5. Check urgent appointments");
+        Console.WriteLine("6. Active specialities");
+        Console.WriteLine("7. Monthly revenue");
+        Console.WriteLine("0. Back");
+        Console.Write("Choose option: ");
+
+        switch (Console.ReadLine())
+        {
+            case "1":
+            {
+                SpecialityReport[] reports = clinic.Reports.GetSpecialityStats().ToArray();
+
+                if (reports.Length == 0)
+                    Console.WriteLine("No speciality reports found.");
+                else
+                    foreach (SpecialityReport report in reports)
+                        Console.WriteLine(report);
+
+                break;
+            }
+            case "2":
+            {
+                string? doctorName = clinic.Reports.FindBusiestDoctorName();
+
+                if (doctorName == null)
+                    Console.WriteLine("No doctors found.");
+                else
+                    Console.WriteLine("Busiest doctor: " + doctorName);
+
+                break;
+            }
+            case "3":
+            {
+                Console.Write("Minimum number of visits: ");
+
+                if (!int.TryParse(Console.ReadLine(), out int minVisits) || minVisits <= 0)
+                {
+                    Console.WriteLine("Enter a positive number.");
+                    break;
+                }
+
+                string[] patients = clinic.Reports.GetPatientsWithMultipleVisits(minVisits).ToArray();
+
+                if (patients.Length == 0)
+                    Console.WriteLine("No patients found.");
+                else
+                    foreach (string patient in patients)
+                        Console.WriteLine(patient);
+
+                break;
+            }
+            case "4":
+            {
+                DoctorStats[] topEarners = clinic.Reports.GetTopEarners(3).ToArray();
+
+                if (topEarners.Length == 0)
+                    Console.WriteLine("No doctor statistics found.");
+                else
+                    foreach (DoctorStats doctor in topEarners)
+                        Console.WriteLine(doctor);
+
+                break;
+            }
+            case "5":
+            {
+                Console.WriteLine(
+                    clinic.Reports.HasAnyUrgentAppointments()
+                        ? "Urgent appointments exist."
+                        : "No urgent appointments found."
+                );
+
+                break;
+            }
+            case "6":
+            {
+                Speciality[] specialities = clinic.Reports.GetActiveSpecialities().ToArray();
+
+                if (specialities.Length == 0)
+                    Console.WriteLine("No active specialities found.");
+                else
+                    foreach (Speciality speciality in specialities)
+                        Console.WriteLine(ClinicFormatter.FormatSpeciality(speciality));
+
+                break;
+            }
+            case "7":
+            {
+                var monthlyRevenue = clinic.Reports.GetMonthlyRevenue().ToArray();
+
+                if (monthlyRevenue.Length == 0)
+                    Console.WriteLine("No monthly revenue data found.");
+                else
+                    foreach (var item in monthlyRevenue)
+                        Console.WriteLine($"{item.Year}-{item.Month:D2}: {item.Total:F2} UAH");
+
+                break;
+            }
+            case "0":
+                menuRunning = false;
+                break;
+            default:
+                Console.WriteLine("Unknown menu option.");
+                break;
+        }
+    }
 }
